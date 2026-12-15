@@ -7,6 +7,7 @@
       <a class="nav-item workspace-switch" :href="switchUrl">{{ quantum ? 'GAALOPWeb' : 'QuantumGAALOP' }}</a>
       <button class="nav-item nav-button" :class="{ active: activeView === 'agent' }" :aria-current="activeView === 'agent' ? 'page' : undefined" type="button" @click="$emit('navigate', 'agent')">GA-CodeAgent</button>
     </nav>
+    <slot name="workbench" />
     <div class="topbar-actions">
       <div class="last-run-chip" :class="{ error }" role="status">
         <CloseCircleOutlined v-if="error" /><CheckOutlined v-else />

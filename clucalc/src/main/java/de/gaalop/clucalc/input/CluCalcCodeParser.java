@@ -13,7 +13,10 @@ import java.util.LinkedList;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.antlr.v4.runtime.ANTLRInputStream;
+import org.antlr.v4.runtime.BaseErrorListener;
 import org.antlr.v4.runtime.CommonTokenStream;
+import org.antlr.v4.runtime.RecognitionException;
+import org.antlr.v4.runtime.Recognizer;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 
@@ -209,6 +212,21 @@ public enum CluCalcCodeParser implements CodeParser {
         CluCalcLexer lexer = new CluCalcLexer(inputStream);
         CommonTokenStream tokenStream = new CommonTokenStream(lexer);
         CluCalcParser parser = new CluCalcParser(tokenStream);
+
+        // Never evaluate a recovered parse tree. A discarded exponent, for example,
+        // can silently change a rotation while preserving the state's norm.
+        BaseErrorListener failOnSyntaxError = new BaseErrorListener() {
+            @Override
+            public void syntaxError(Recognizer<?, ?> recognizer, Object symbol, int line,
+                    int position, String message, RecognitionException cause) {
+                throw new IllegalArgumentException("Line " + line + ", column " + (position + 1)
+                        + ": " + message, cause);
+            }
+        };
+        lexer.removeErrorListeners();
+        parser.removeErrorListeners();
+        lexer.addErrorListener(failOnSyntaxError);
+        parser.addErrorListener(failOnSyntaxError);
 
         CluVisitor visitor = new CluVisitor();
         visitor.visit(parser.script());

@@ -1,3 +1,6 @@
 node_modules/
 dist/
 dist-sites/
+.e2e-dist/
+test-results/
+playwright-report/

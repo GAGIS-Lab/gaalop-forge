@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
+    "test": "node scripts/run-tests.mjs",
+    "test:integration": "node scripts/run-tests.mjs --integration",
+    "test:e2e": "playwright test",
     "build": "vite build",
     "preview": "vite preview",
     "build:sites": "node scripts/build-sites.mjs"
@@ -16,6 +19,7 @@
     "vue": "^3.5.13"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@vitejs/plugin-vue": "^5.2.1",
     "terser": "^5.46.2",
     "vite": "^6.3.5"

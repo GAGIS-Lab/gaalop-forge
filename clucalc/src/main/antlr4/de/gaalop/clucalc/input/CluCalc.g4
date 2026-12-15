@@ -25,7 +25,7 @@ STRING_LITERAL
 
 fragment
 EXPONENT 
-	: 'e' MINUS? ('0'..'9')+
+	: [eE] [+-]? ('0'..'9')+
 	;
 
 fragment
@@ -234,12 +234,19 @@ statement_list
 
 expression_statement
   : SEMICOLON                                               #EmptyStatement
-  | QUESTIONMARK val=assignment SEMICOLON                   #OutputAssignmentCaseQ
+  | QUESTIONMARK val=assignment assignment_end               #OutputAssignmentCaseQ
   | QUESTIONMARK val=variable SEMICOLON                     #OutputVariableCaseQ
   | COLON val=assignment SEMICOLON                          #OutputAssignmentCaseC
   | COLON val=variable SEMICOLON                            #OutputVariableCaseC
-  | NOT val=assignment SEMICOLON                            #EvaluateAssignmentCase
-  | val=assignment SEMICOLON                                #AssignmentCase
+  | NOT val=assignment assignment_end                        #EvaluateAssignmentCase
+  | val=assignment assignment_end                            #AssignmentCase
+  ;
+
+// Legacy multiline macros can separate an assignment and the return expression
+// with a line break. Do not depend on ANTLR inserting a missing token.
+assignment_end
+  : SEMICOLON
+  | {getInvokingContext(RULE_macro_definition) != null && _input.LT(-1).getLine() < _input.LT(1).getLine()}?
   ;
 
 color 

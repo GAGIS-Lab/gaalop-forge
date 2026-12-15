@@ -515,38 +515,38 @@ let disposed = false;
 const futurePages = {
   home: {
     title: "Home",
-    description: "未来增加项目概览页，用来集中展示 GAALOP Online 的入口、示例和服务状态。",
+    description: "Use Online Editing to write and run scripts while we prepare the GAALOP Online overview.",
     items: [
-      "展示常用几何代数模板和推荐示例",
-      "提供最近更新、服务状态和使用入口",
-      "帮助新用户快速进入 Online Editing 工作流"
+      "Browse geometric algebra templates and examples",
+      "Check service status and recent updates",
+      "Get started with Online Editing"
     ]
   },
   agent: {
     title: "GA-CodeAgent",
-    description: "未来增加智能代码助手，用来辅助编写、解释和优化 GAALOPScript 与生成代码。",
+    description: "GA-CodeAgent will help you write, understand and optimize GAALOPScript and generated code.",
     items: [
-      "根据自然语言生成 GAALOPScript 初稿",
-      "解释当前脚本中的变量、宏和几何意义",
-      "给出优化建议并辅助定位编译错误"
+      "Draft GAALOPScript from a description",
+      "Explore variables, macros and the geometry behind your script",
+      "Find compiler errors and get optimization suggestions"
     ]
   },
   history: {
     title: "History",
-    description: "未来增加历史记录，用来保存编译任务、参数配置和生成结果，方便回溯与复用。",
+    description: "History will let you revisit compilation settings and reuse previous results.",
     items: [
-      "查看历史编译请求和结果",
-      "恢复某一次的输入脚本与插件配置",
-      "对比不同优化策略或代码生成目标的输出"
+      "Review past compilation requests and results",
+      "Restore a script and its plugin settings",
+      "Compare optimization strategies and target languages"
     ]
   },
   help: {
     title: "Help",
-    description: "未来增加帮助中心，用来说明 GAALOPScript 语法、插件选项和常见问题。",
+    description: "The help center will cover GAALOPScript syntax, plugin settings and common questions.",
     items: [
-      "提供 GAALOPScript 语法和 pragma 说明",
-      "解释 Algebra Type、Code Generation 和 Optimization 选项",
-      "整理常见编译错误和可视化问题的处理方式"
+      "Look up GAALOPScript syntax and pragmas",
+      "Learn how Algebra Type, Code Generation and Optimization affect the output",
+      "Troubleshoot compilation and visualization issues"
     ]
   }
 };
@@ -581,7 +581,7 @@ const statusMessage = computed(() => {
 });
 const futurePage = computed(() => futurePages[activeView.value] || {
   title: "Future Feature",
-  description: "未来增加。",
+  description: "This feature is not available yet.",
   items: ["This module is reserved for future expansion."]
 });
 
@@ -677,9 +677,9 @@ const fileLoading = ref(false), scriptSaving = ref(false), codeSaving = ref(fals
 const scriptFile = createTextFileSession({ pickerId: "gaalop-script", description: "GAALOPScript", chooseName: chooseSaveName });
 const codeFile = createTextFileSession({ pickerId: "gaalop-output", description: "Generated code", chooseName: chooseSaveName });
 async function applyScriptFile(file, handle, algebra) {
-  if (file.size > 1024 * 1024) throw new Error("脚本文件不能超过 1 MiB。");
+  if (file.size > 1024 * 1024) throw new Error("Choose a script file no larger than 1 MiB.");
   const script = parseScriptFile(await file.text());
-  if (running.value || form.algebraPlugins !== algebra) throw new Error("工作区已变更，请重新打开脚本。");
+  if (running.value || form.algebraPlugins !== algebra) throw new Error("The workspace changed. Open the script again.");
   // This import is part of the ongoing file operation, not a concurrent Hub import.
   applyWorkspace({ algebraPlugins: algebra, script });
   scriptFile.attach(handle, file.name, algebra);

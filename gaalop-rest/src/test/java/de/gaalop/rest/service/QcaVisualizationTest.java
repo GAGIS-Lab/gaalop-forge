@@ -18,6 +18,19 @@ public class QcaVisualizationTest {
         for(int k=1;k<=n;k++) { if(k>1)s.append('*'); s.append('f').append(k).append("*f").append(k).append('T'); }
         return s.append(';').toString();
     }
+    @Test public void scientificNotationPreservesTheActualAngle() throws Exception {
+        String source = vacuum(1) + "?psi=cos(theta)*Id+sin(theta)*f1T*Id;";
+        for (String literal : new String[]{"1.2E-3", "1.2e-3", "1.2e+3", "1.2E+3", "-1e-7", "1e3"}) {
+            CompileRequest r = request(1, source, "theta=" + literal + ";", ":psi;");
+            double angle = Double.parseDouble(literal);
+            assertArrayEquals(literal, new double[]{Math.cos(angle), Math.sin(angle)},
+                    service.compile(r).getQuantumResults().get("psi").real, 1e-10);
+        }
+        for (String invalid : new String[]{"1.2E-", "1.2e+", "1.2@3", "1.2.3"}) {
+            CompileRequest r = request(1, source, "theta=" + invalid + ";", ":psi;");
+            assertThrows(invalid, de.gaalop.CompilationException.class, () -> service.compile(r));
+        }
+    }
     @Test public void allBasisStatesAndComplexPhases() throws Exception {
         for(int n=1;n<=3;n++) for(int bits=0;bits<(1<<n);bits++) {
             String ket=""; for(int k=1;k<=n;k++) if((bits&(1<<(n-k)))!=0) ket+="f"+k+"T*";

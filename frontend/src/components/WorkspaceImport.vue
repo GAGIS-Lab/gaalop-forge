@@ -28,11 +28,11 @@ onMounted(async () => {
   controller = new AbortController();
   timeout = setTimeout(() => controller.abort(), 15000);
   try {
-    if (values.length !== 1) throw new Error("workspaceUrl 只能提供一次。");
+    if (values.length !== 1) throw new Error("Specify workspaceUrl only once.");
     pending = await fetchWorkspace(values[0], { signal: controller.signal });
     apply();
   } catch (error) {
-    message.error(error.name === "AbortError" ? "Hub 请求超时，当前编辑内容未改变。" : error.message + " 当前编辑内容未改变。");
+    message.error(error.name === "AbortError" ? "The Hub request timed out. Your edits are unchanged." : error.message + " Your edits are unchanged.");
   } finally { clearTimeout(timeout); }
 });
 onBeforeUnmount(() => { controller?.abort(); clearTimeout(timeout); });
