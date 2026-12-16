@@ -210,10 +210,6 @@
             </tbody>
           </table>
         </div>
-        <div v-if="d.gameAngles" class="payoff" title="Computed from final probabilities">
-          <strong>Final payoffs</strong><span>Alice {{ scores[0].toFixed(4) }}</span
-          ><span>Bob {{ scores[1].toFixed(4) }}</span>
-        </div>
       </article>
       <article v-show="visible[2]" class="panel">
         <header>
@@ -248,7 +244,7 @@ import { useVerification } from "./useVerification.js";
 import { sci } from "./gateMath.js";
 import CircuitEditor from "./CircuitEditor.vue";
 import QuantumInput from "./QuantumInput.vue";
-import { bits, compareReturned, payoff, reduced, simulate } from "./simulate.js";
+import { bits, compareReturned, reduced, simulate } from "./simulate.js";
 const props = defineProps({
   composer: Object,
   busy: Boolean,
@@ -342,8 +338,8 @@ watch(() => props.composer.version, resetView, { immediate: true });
 function resetView() {
   if (pane.value === "code") pane.value = "math";
   wire.value = ["phase", "cross"].includes(d.value.name) && d.value.qubits >= 2 ? 2 : 1;
-  atStep.value = !!d.value.gameAngles || ["ghz", "cross"].includes(d.value.name);
-  all.value = !!d.value.gameAngles;
+  atStep.value = ["ghz", "cross"].includes(d.value.name);
+  all.value = false;
   tab.value = "optimizeCode";
 }
 function editInput(q) {
@@ -400,9 +396,6 @@ const state = computed(() =>
 );
 const total = computed(() =>
   check.value?.ok ? server.value.totalProbability : state.value.reduce((s, [x, y]) => s + x * x + y * y, 0)
-);
-const scores = computed(() =>
-  payoff(d.value.step === d.value.gates.length ? state.value : simulate(d.value, d.value.gates.length))
 );
 const rows = computed(() =>
   state.value
@@ -880,23 +873,6 @@ tr:hover {
   vertical-align: middle;
   margin-right: 6px;
   background: linear-gradient(#7853de, #7853de) right center/50% 1.5px no-repeat white;
-}
-.payoff {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 9px 12px;
-  border-top: 1px solid #e2ebfa;
-  background: #f8faff;
-}
-.payoff span {
-  font:
-    13px Consolas,
-    monospace;
-  color: #2455ff;
-}
-.payoff span:last-child {
-  color: #008380;
 }
 @media (max-width: 1440px), (max-height: 840px) {
   td,

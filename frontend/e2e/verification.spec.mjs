@@ -63,31 +63,21 @@ test("Bell sign, global phase and leakage tests leave the original circuit intac
   await expect(page.locator(".status-check")).toContainText("7/7");
 });
 
-test("game diagnostics recompute payoffs and export only the intended change", async ({ page }) => {
-  await visual(page, "qbos");
-  const summary = page.locator(".status-check");
-  await expect(summary).toContainText("5/5");
-  await summary.click();
+test("standard circuits export isolated diagnostics without example-specific outputs", async ({ page }) => {
+  await visual(page, "bell");
+  await expect(page.getByLabel("Example circuit").locator('option[value="qbos"]')).toHaveCount(0);
+  await expect(button(page, "Game parameters")).toHaveCount(0);
+  const before = await design(page);
+  await page.locator(".status-check").click();
   const dialog = page.getByRole("dialog");
-  await button(dialog, "Flip q₁").click();
-  await expect(dialog).toContainText(/Alice 1\.419507.*Bob 1\.080493/);
+  await button(dialog, "Global −1").click();
+  await expect(dialog).toContainText("Global phase only");
   const report = await downloadJSON(page, button(dialog, "Export report"));
   expect(report.passed).toBe(false);
-  expect(report.payoffError).toBeCloseTo(0.394278, 5);
   expect(report.changed).toHaveLength(1);
   expect(report.checkedMain).toContain(report.changed[0]);
-  expect(report.checkedMain.indexOf(report.changed[0])).toBeLessThan(report.checkedMain.indexOf("vac00 ="));
   expect(report.script.optimizeCode).not.toContain(report.changed[0]);
-  for (const trial of ["Global −1", "Add leakage"]) {
-    await button(dialog, trial).click();
-    await expect(dialog).toContainText(/Alice 1\.025229.*Bob 1\.474771/);
-  }
+  expect(JSON.stringify(report)).not.toMatch(/gameAngles|payoff|payout/i);
   await button(dialog, "Close").click();
-  await button(page, "Game parameters").click();
-  await dialog.locator("input").first().press("Home");
-  await button(dialog, "Done").click();
-  await page.reload();
-  await page.getByText("Visual Workbench", { exact: true }).click();
-  expect((await design(page)).gameAngles[0]).toBe(0);
-  await expect(summary).toContainText("5/5");
+  expect(await design(page)).toEqual(before);
 });

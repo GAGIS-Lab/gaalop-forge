@@ -68,18 +68,18 @@
           </button>
           <div class="slots">
             <span
-              v-if="gate && other(gate)"
+              v-if="gate && gate[2]"
               class="connector"
               :class="color(gate[0])"
               :style="connector(gate)"
             ></span>
             <div v-for="q in d.qubits" :key="q" class="cell" @dragover.prevent @drop.prevent="drop(i, q)">
               <button
-                v-if="gate && [gate[1], other(gate)].includes(q)"
+                v-if="gate && [gate[1], gate[2]].includes(q)"
                 class="node"
                 :class="[
                   color(gate[0]),
-                  { control: gate[2] === q, target: !!gate[2] && gate[1] === q, sign: gate[0] === 'UB' && q === 1 },
+                  { control: gate[2] === q, target: !!gate[2] && gate[1] === q },
                 ]"
                 :title="gateLabels[gate[0]] + ' · step ' + (i + 1) + ' · q' + q"
                 draggable="true"
@@ -124,14 +124,12 @@
           @change="rotation"
         />°
       </label>
-      <button v-if="d.gameAngles" class="text" @click="game = true">Game parameters</button>
       <button v-if="current?.[0] === 'CX'" title="Swap control and target" @click="swap"><SwapOutlined /></button>
       <button title="Pin this step for Run" :aria-pressed="d.observe.includes(d.step)" @click="pin">
         <PushpinOutlined />
       </button>
       <button v-if="current" title="Delete gate" @click="remove"><DeleteOutlined /></button>
     </footer>
-    <GameSettings v-if="game && d.gameAngles" :composer="composer" @close="game = false" />
   </article>
 </template>
 
@@ -151,8 +149,7 @@ import {
 } from "@ant-design/icons-vue";
 import { message } from "ant-design-vue";
 import { downloadText } from "../fileAccess.js";
-import { example, examples, gateLabels, groups, parseVisual, protocol } from "./circuitDesign.js";
-import GameSettings from "./GameSettings.vue";
+import { example, examples, gateLabels, groups, parseVisual } from "./circuitDesign.js";
 const props = defineProps({ composer: Object, wire: Number });
 const emit = defineEmits(["input", "inspect"]);
 const d = computed(() => props.composer.design);
@@ -160,7 +157,6 @@ const columns = computed(() => [...d.value.gates, null]);
 const current = computed(() => d.value.gates[d.value.step - 1]);
 const viewport = ref(),
   file = ref(),
-  game = ref(false),
   pending = ref(null),
   drag = ref(null);
 const hint = computed(() => {
@@ -173,20 +169,15 @@ const expression = computed(() =>
   d.value.step ? props.composer.generated.ops[d.value.step - 1] : props.composer.generated.states[0]
 );
 const wireLabel = computed(() => {
-  const [g, t, c] = current.value;
-  if (g.startsWith("J")) return "q1, q2";
-  if (g === "UB") return "q2 with q1 parity";
+  const [, t, c] = current.value;
   return (c ? "q" + c + " → " : "") + "q" + t;
 });
 function color(g) {
-  return ["CX", "CZ", "UB"].includes(g) ? "teal" : /^[RSTJ]/.test(g) ? "purple" : "blue";
-}
-function other([g, , c]) {
-  return g.startsWith("J") ? 2 : g === "UB" ? 1 : c;
+  return ["CX", "CZ"].includes(g) ? "teal" : /^[RST]/.test(g) ? "purple" : "blue";
 }
 function connector(gate) {
   const a = gate[1],
-    b = other(gate);
+    b = gate[2];
   return {
     top: ((Math.min(a, b) - 0.5) * 100) / d.value.qubits + "%",
     height: (Math.abs(a - b) * 100) / d.value.qubits + "%",
@@ -194,8 +185,7 @@ function connector(gate) {
 }
 function symbol([g, , c], q) {
   if (c === q) return "";
-  if (g === "UB" && q === 1) return "±";
-  return protocol[g] || (g === "CX" ? "+" : g === "CZ" ? "Z" : g);
+  return g === "CX" ? "+" : g === "CZ" ? "Z" : g;
 }
 function ket(s) {
   return s.theta === 0 ? "|0⟩" : s.theta === Math.PI ? "|1⟩" : "|ψ⟩";
@@ -228,7 +218,6 @@ watch(
   () => {
     pending.value = null;
     drag.value = null;
-    game.value = false;
   }
 );
 watch(
@@ -272,10 +261,8 @@ function drop(index, q) {
     return;
   }
   const gate = [...d.value.gates[item.index]];
-  if (!protocol[item.g]) {
-    const endpoint = gate[2] === item.wire ? 2 : 1;
-    if (q !== gate[3 - endpoint]) gate[endpoint] = q;
-  }
+  const endpoint = gate[2] === item.wire ? 2 : 1;
+  if (q !== gate[3 - endpoint]) gate[endpoint] = q;
   insert(Math.min(index, d.value.gates.length - 1), gate, item.index);
 }
 function insert(index, gate, from) {
@@ -528,18 +515,12 @@ footer {
   height: 14px;
   border-radius: 50%;
 }
-.node.target,
-.node.sign {
+.node.target {
   background: white;
   border: 2px solid var(--ink);
   color: var(--ink);
   border-radius: 50%;
   font-size: 19px;
-}
-.node.sign {
-  width: 22px;
-  height: 22px;
-  font-size: 13px;
 }
 .current .node {
   outline: 2px solid var(--ink);

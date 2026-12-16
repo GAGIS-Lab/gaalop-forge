@@ -2,7 +2,7 @@ services:
   gaalop-forge:
     build:
       context: .
-    image: gagislab/gaalop-forge:1.2.2
+    image: gagislab/gaalop-forge:1.3.1
     container_name: gaalop-forge
     ports:
       - "18080:8080"

@@ -25,7 +25,7 @@
           </a-popover>
         </div>
         <label :title="visual ? 'Visual Workbench supports QCA. Use Script Workbench for other algebras.' : undefined">Algebra Type<a-select v-model:value="activeAlgebra" :disabled="visual || busy" :options="algebras" /></label>
-        <label v-if="activeAlgebra !== 'QGA'">Qubits<a-select v-model:value="dimension" :disabled="visual && !!composer.design.gameAngles" :options="qubits" /></label>
+        <label v-if="activeAlgebra !== 'QGA'">Qubits<a-select v-model:value="dimension" :options="qubits" /></label>
         <label v-else>Algebra<span class="q-fixed">Cl(6,3)</span></label>
         <label>Code Generation<a-select v-model:value="settings.codegenPlugins" :options="languages" /></label>
         <label>Output Mode<a-select v-model:value="settings.outputMode" :options="availableModes" /></label>

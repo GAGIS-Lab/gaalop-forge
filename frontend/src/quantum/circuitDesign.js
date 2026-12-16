@@ -17,20 +17,13 @@ export const gateLabels = {
   Rz: "Z rotation",
   CX: "Controlled X",
   CZ: "Controlled Z",
-  J: "Entanglement",
-  UB: "Bob’s strategy",
-  UA: "Alice’s strategy",
-  J_dag: "Disentanglement",
 };
-export const protocol = { J: "J", UB: "Uᵦ", UA: "Uₐ", J_dag: "J†" };
-export const defaults = [60, 90, 30, 60, 45];
 export const examples = {
   bell: "Bell pair",
   single: "Interference",
   phase: "Phase & entanglement",
   cross: "Cross-wire CX",
   ghz: "GHZ",
-  qbos: "Battle of the Sexes",
   empty: "Empty circuit",
 };
 export const zero = () => ({ theta: 0, phi: 0, chi: 0, mode: "fixed" });
@@ -39,13 +32,13 @@ const has = (obj, key) => Object.hasOwn(obj, key);
 const between = (x, lo, hi) => Number.isFinite(x) && lo <= x && x <= hi;
 const wire = (k, n) => Number.isInteger(k) && between(k, 1, n);
 
-// Angles in input states are radians. Gate rotations and game controls use degrees.
+// Angles in input states are radians. Gate rotations use degrees.
 // A gate is [name,target], [name,target,control] or [name,target,null,degrees].
 export function example(key = "bell", count = 2) {
-  const n = key === "empty" ? count : key === "single" ? 1 : ["bell", "qbos"].includes(key) ? 2 : 5;
+  if (!has(examples, key)) throw new Error("Unknown circuit example.");
+  const n = key === "empty" ? count : key === "single" ? 1 : key === "bell" ? 2 : 5;
   const initial = range(n).map(zero);
-  let gates = [],
-    gameAngles = null;
+  let gates = [];
   if (key === "single") {
     initial[0] = { theta: 90 * rad, phi: 120 * rad, chi: 0, mode: "angles" };
     gates = [["H", 1]];
@@ -64,24 +57,15 @@ export function example(key = "bell", count = 2) {
       ["Z", 4],
       ["CX", 5, 2],
     ];
-  } else if (key === "qbos") {
-    gates = [
-      ["J", 1],
-      ["UB", 2],
-      ["UA", 1],
-      ["J_dag", 1],
-    ];
-    gameAngles = [...defaults];
   } else if (key !== "empty") {
     gates = [["H", 1], ...range(n - 1).map((i) => ["CX", i + 1, 1])];
   }
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     algebra: "QCA",
     qubits: n,
     initial,
     gates,
-    gameAngles,
     observe: [],
     step: gates.length,
     name: key,
@@ -106,9 +90,9 @@ export function upgrade(old) {
 export function parseVisual(text) {
   const data = JSON.parse(text);
   if (data?.schemaVersion === 1) return upgrade(parseDesign(text));
-  const { schemaVersion, algebra, qubits: n, initial, gates, observe, gameAngles, step, name } = data || {};
+  const { schemaVersion, algebra, qubits: n, initial, gates, observe, step, name } = data || {};
   if (
-    schemaVersion !== 2 ||
+    ![2, 3].includes(schemaVersion) ||
     algebra !== "QCA" ||
     !wire(n, 5) ||
     !Array.isArray(initial) ||
@@ -118,16 +102,6 @@ export function parseVisual(text) {
     ![step, ...observe].every((i) => Number.isInteger(i) && between(i, 0, gates.length))
   )
     throw new Error("Choose a valid QCA design with 1–5 qubits.");
-  if (
-    gameAngles !== null &&
-    !(
-      n === 2 &&
-      Array.isArray(gameAngles) &&
-      gameAngles.length === 5 &&
-      gameAngles.every((v, i) => between(v, 0, i % 2 ? 180 : 90))
-    )
-  )
-    throw new Error("Invalid two-player settings.");
   const clean = initial.map(({ theta, phi, chi, mode }) => {
     if (
       !between(theta, 0, Math.PI) ||
@@ -147,7 +121,6 @@ export function parseVisual(text) {
       typeof g !== "string" ||
       !has(gateLabels, g) ||
       !wire(t, n) ||
-      (has(protocol, g) && (!gameAngles || t !== (g === "UB" ? 2 : 1))) ||
       (g.startsWith("C")
         ? gate.length !== 3 || !wire(c, n) || t === c
         : g.startsWith("R")
@@ -157,13 +130,12 @@ export function parseVisual(text) {
       throw new Error("Invalid gate, wire or angle.");
   }
   return {
-    schemaVersion,
+    schemaVersion: 3,
     algebra,
     qubits: n,
     initial: clean,
     gates,
     observe: [...new Set(observe)],
-    gameAngles,
     step,
     name: typeof name === "string" && has(examples, name) ? name : "custom",
   };
@@ -231,40 +203,7 @@ export function circuitScript(legacy) {
   };
 }
 
-const payoffLines = `// QCA basis amplitudes in order 00, 01, 10, 11.
-// Each f_k . f_kT is 1/2. Four contractions give the factor 1/16.
-// Contracting ei1 then ei2 extracts the j component.
-vac00 = ket00*psi_final;
-amp00 = 16*(f2 . (f2T . (f1 . (f1T . vac00))));
-re00 = ei2 . (ei1 . (amp00*j));
-im00 = ei2 . (ei1 . amp00);
-?P00 = re00*re00 + im00*im00;
-
-vac01 = ket00*f2*psi_final;
-amp01 = 16*(f2 . (f2T . (f1 . (f1T . vac01))));
-re01 = ei2 . (ei1 . (amp01*j));
-im01 = ei2 . (ei1 . amp01);
-?P01 = re01*re01 + im01*im01;
-
-vac10 = ket00*f1*psi_final;
-amp10 = 16*(f2 . (f2T . (f1 . (f1T . vac10))));
-re10 = ei2 . (ei1 . (amp10*j));
-im10 = ei2 . (ei1 . amp10);
-?P10 = re10*re10 + im10*im10;
-
-vac11 = ket00*f2*f1*psi_final;
-amp11 = 16*(f2 . (f2T . (f1 . (f1T . vac11))));
-re11 = ei2 . (ei1 . (amp11*j));
-im11 = ei2 . (ei1 . amp11);
-?P11 = re11*re11 + im11*im11;
-
-// Coordinated outcomes pay (3,2) and (2,3).
-?PayoffA = 3*P00 + 2*P11;
-?PayoffB = 2*P00 + 3*P11;`.split("\n");
-
-export function generate({ qubits: n, initial, gates, gameAngles, step, observe }) {
-  const game = !!gameAngles,
-    original = game && gates.map(([g]) => g).join(",") === "J,UB,UA,J_dag";
+export function generate({ qubits: n, initial, gates, step, observe }) {
   const lines = ["j = ei1*ei2;"],
     assign = [],
     loc = [],
@@ -286,25 +225,7 @@ export function generate({ qubits: n, initial, gates, gameAngles, step, observe 
       axis + k,
       [...range(k - 1).map(z), axis === "X" ? "(f" + k + "+f" + k + "T)" : "j*(f" + k + "T-f" + k + ")"].join("*")
     );
-  const codes = new Set(gates.map(([op]) => op));
-  if (game) {
-    lines.unshift(
-      "// QCA | 2 qubits | Battle of the Sexes",
-      "// q1 = Alice, q2 = Bob. Angles in radians.",
-      original
-        ? "// Preserve the ordered geometric product J_dag * UA * UB * J."
-        : "// Edited circuit. Read the operations in execution order."
-    );
-    def("P1", p(1));
-    def("N1", m(1));
-    def("P2", p(2));
-    def("N2", m(2));
-    def("ket00", "P1*P2");
-    ["gamma", "theta1", "phi1", "theta2", "phi2"].forEach((key, i) => {
-      if (i === 0 ? codes.has("J") || codes.has("J_dag") : codes.has(i <= 2 ? "UA" : "UB"))
-        assign.push(key + "=" + gameAngles[i] * rad + ";");
-    });
-  } else def("Id", range(n).map(p).join("*"));
+  def("Id", range(n).map(p).join("*"));
   initial.forEach(({ theta: t, phi: a, chi: h, mode }, i) => {
     const k = i + 1;
     if (mode === "real") {
@@ -324,31 +245,17 @@ export function generate({ qubits: n, initial, gates, gameAngles, step, observe 
       const chi = parameter("chi", h);
       factors.push("(cos(" + chi + ")+j*sin(" + chi + "))");
     }
-    const theta = parameter(game ? "inputTheta" : "theta", t),
-      phi = parameter(game ? "inputPhi" : "phi", a);
+    const theta = parameter("theta", t),
+      phi = parameter("phi", a);
     const phase = def("phase" + k, "cos(" + phi + ") + j*sin(" + phi + ")");
     factors.push(def("input" + k, "(cos(" + theta + "/2) + " + phase + "*sin(" + theta + "/2)*f" + k + "T)"));
   });
-  let prev = game ? "ket00" : "Id";
-  if (!game || factors.length || !gates.length) {
-    const key = game && !gates.length ? "psi_final" : "psiIn";
-    lines.push((gates.length ? "" : "?") + key + " = " + [...factors, prev].join("*") + ";");
-    prev = key;
-  }
+  let prev = "psiIn";
+  lines.push((gates.length ? "" : "?") + prev + " = " + [...factors, "Id"].join("*") + ";");
   loc.push([lines.length]);
   const states = [prev];
   gates.forEach(([g, t, c, a], i) => {
-    let op = protocol[g] ? g : g + (c || "") + t;
-    if (g === "J" || g === "J_dag") {
-      def("K", "(f1+f1T)*(f2T-f2)");
-      def(op, "cos(gamma/2) " + (g === "J" ? "+" : "-") + " j*sin(gamma/2)*K");
-    }
-    if (g === "UA" || g === "UB") {
-      if (g === "UB" && original) lines.push("// Second Witt mode acts before the first.");
-      const phase = def("phase" + g[1], "cos(phi" + t + ") + j*sin(phi" + t + ")");
-      const back = def("back" + g[1], "cos(phi" + t + ") - j*sin(phi" + t + ")");
-      def(op, `cos(theta${t}/2)*(${phase}*P${t} + ${back}*N${t}) + sin(theta${t}/2)*(f${t}-f${t}T)`);
-    }
+    let op = g + (c || "") + t;
     if (g === "H") def(op, "(" + z(t) + " + " + xy("X", t) + ")/sqrt(2)");
     if (g === "X" || g === "Y") xy(g, t);
     if (g === "Z") z(t);
@@ -363,18 +270,12 @@ export function generate({ qubits: n, initial, gates, gameAngles, step, observe 
     }
     const line = definitions.get(op);
     ops.push(lines[line - 1]);
-    const output =
-      game && i === gates.length - 1
-        ? "psi_final"
-        : original
-          ? ["coupled", "afterB", "afterA"][i]
-          : "psi" + (i + 1);
+    const output = "psi" + (i + 1);
     states.push(output);
     lines.push((i === gates.length - 1 ? "?" : "") + output + " = " + op + "*" + prev + ";");
     loc.push([line, lines.length]);
     prev = output;
   });
-  if (game) lines.push("", ...payoffLines);
   const selected = [...new Set([...observe, step, gates.length])].sort((a, b) => a - b);
   const script = {
     optimizeCode: lines.join("\n"),

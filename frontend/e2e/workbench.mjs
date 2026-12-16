@@ -15,7 +15,7 @@ export const test = base.extend({
 export const button = (scope, name) => scope.getByRole("button", { name, exact: true });
 export const example = (page, name) => page.getByLabel("Example circuit").selectOption(name);
 export const design = (page) =>
-  page.evaluate(() => JSON.parse(localStorage.getItem("quantum-gaalop-visual-v2")).design);
+  page.evaluate(() => JSON.parse(localStorage.getItem("quantum-gaalop-visual-v3")).design);
 export const script = (page) =>
   page.evaluate(() => JSON.parse(localStorage.getItem("quantum-gaalop-workspace-v1-QCA")));
 

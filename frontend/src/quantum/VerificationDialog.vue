@@ -39,7 +39,7 @@
     <div v-if="!backend" class="row testbar">
       <b>Test copy</b>
       <button
-        v-for="(label, key) in design.gameAngles ? gameTrials : trials"
+        v-for="(label, key) in trials"
         :key="key"
         :aria-pressed="trial === key"
         :disabled="key === 'parity' && !parity"
@@ -115,11 +115,6 @@
         </div>
       </template>
       <p v-else>GAALOP did not return this step. Run all steps to include it.</p>
-      <p v-if="report.payouts">
-        {{ report.changed.length ? "Test copy" : "Final QCA" }} payoffs · Alice {{ report.payouts[0].toFixed(6) }} &nbsp; Bob
-        {{ report.payouts[1].toFixed(6) }} &nbsp;
-        <strong :class="{ fail: report.payoffError > tolerance }">Max |Δ| {{ sci(report.payoffError) }}</strong>
-      </p>
       <details>
         <summary>How the metrics are computed</summary>
         <p>
@@ -142,7 +137,7 @@ import { downloadText } from "../fileAccess.js";
 import { example, generate } from "./circuitDesign.js";
 import { gateTitle, sci, complex } from "./gateMath.js";
 import { bits, probability, tolerance, distance } from "./simulate.js";
-import { gameTrials, hasParity, trials } from "./qcaVerification.js";
+import { hasParity, trials } from "./qcaVerification.js";
 import { useVerification } from "./useVerification.js";
 
 const props = defineProps({
@@ -205,9 +200,9 @@ watch(
 );
 const check = computed(() => report.value?.checks[index.value]);
 const summary = computed(() => {
-  const { checks, passed } = report.value;
+  const { checks } = report.value;
   const issue = checks.findIndex((c) => c && !c.ok);
-  if (!passed) return issue >= 0 ? "First difference at step " + issue : "Payoff mismatch";
+  if (issue >= 0) return "First difference at step " + issue;
   if (backend.value) return "✓ " + returned.value + " of " + checks.length + " steps returned and consistent";
   return "✓ All " + checks.length + " states agree";
 });

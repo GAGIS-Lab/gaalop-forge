@@ -3,16 +3,15 @@ import { compile } from "./qca-test-api.mjs";
 import { example, examples, generate, gateTrace, gateLabels } from "../src/quantum/circuitDesign.js";
 import { detailFor } from "../src/quantum/gateMath.js";
 import { verifyCircuit, verifyOperator } from "../src/quantum/qcaVerification.js";
-import { compareReturned, compareState, payoff, probability, tolerance } from "../src/quantum/simulate.js";
+import { compareReturned, compareState, probability, tolerance } from "../src/quantum/simulate.js";
 import { initialForm, buildRequest, validateResults } from "../src/quantum/model.js";
 
 const seen = new Set();
 let count = 0,
   worst = 0;
 function verify(d) {
-  const { checks, passed, payoffError } = verifyCircuit(d);
+  const { checks, passed } = verifyCircuit(d);
   assert.ok(passed);
-  assert.ok(payoffError < 1e-10);
   assert.equal(checks.length, d.gates.length + 1);
   for (const c of checks) {
     assert.ok(c.amplitudeError < 1e-10 && c.probabilityError < 1e-10 && c.residual < 1e-10);
@@ -51,12 +50,6 @@ for (const n of [1, 2, 3, 4, 5]) {
   d.step = d.gates.length;
   verify(d);
 }
-for (let i = 0; i < 5; i++) {
-  const game = example("qbos");
-  game.gameAngles = [19 * i, 33 * i, 18 * i, 38 * i, 12 * i];
-  game.initial[1] = { mode: "real", theta: Math.PI / 3, phi: Math.PI, chi: 0 };
-  verify(game);
-}
 assert.deepEqual(seen, new Set(Object.keys(gateLabels)));
 const cross = example("cross"),
   math = detailFor(cross);
@@ -82,31 +75,6 @@ const leak = outside.checks.at(-1);
 assert.ok(!leak.physical && leak.residual > 0.1 && leak.amplitudeError < tolerance);
 assert.equal(JSON.stringify(bell), snapshot);
 assert.throws(() => verifyCircuit(bell, "flip"));
-// Make the sign and leakage controls distinguishable from a payoff-changing perturbation.
-for (const game of [example("qbos"), { ...example("qbos"), gates: [], step: 0, observe: [] }]) {
-  const original = generate(game).script;
-  const unmodified = verifyCircuit(game).checks.at(-1).actual;
-  for (const trial of ["phase", "residual", "flip"]) {
-    const report = verifyCircuit(game, trial);
-    const last = report.checks.at(-1);
-    const lines = report.checkedMain.split("\n");
-    assert.equal(report.changed.length, 1);
-    const index = lines.indexOf(report.changed[0]);
-    assert.match(lines[index - 1], /^\?psi_final = /);
-    assert.ok(index < lines.indexOf("vac00 = ket00*psi_final;"));
-    assert.ok(!report.passed);
-    payoff(last.actual).forEach((value, i) => assert.ok(Math.abs(value - report.payouts[i]) < 1e-10));
-    if (trial === "flip") {
-      assert.ok(report.payoffError > 0.1 && last.probabilityError > 0.1);
-      assert.ok(last.residual < tolerance && Math.abs(last.total - 1) < tolerance);
-      assert.deepEqual(last.actual, [2, 3, 0, 1].map((i) => unmodified[i]));
-    } else {
-      assert.ok(report.payoffError < tolerance && last.probabilityError < tolerance);
-      assert.ok(trial === "phase" ? last.physical : last.residual > 0.1);
-    }
-    assert.deepEqual(generate(game).script, original);
-  }
-}
 const names = generate(bell).states;
 const outputs = verifyCircuit(bell).checks.map(({ actual }) => ({
   real: actual.map((z) => z[0]),
@@ -135,12 +103,12 @@ assert.throws(() => verifyCircuit(bell, "unrecognized"));
 console.log(
   count + " gate instances checked against all basis inputs. Maximum operator error or residual " + worst
 );
-console.log("Parity, global phase, leakage, payoff recomputation, non-mutating trials and source traces passed.");
+console.log("Parity, global phase, leakage, non-mutating trials and source traces passed.");
 
 if (process.env.QCA_TEST_URL) {
   let total = 0,
     maxDelta = 0;
-  for (const key of ["single", "bell", "qbos", "cross", "phase"]) {
+  for (const key of ["single", "bell", "cross", "phase"]) {
     const d = example(key);
     const { script, states } = generate(d);
     const local = verifyCircuit(d);

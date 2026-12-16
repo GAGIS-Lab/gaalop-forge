@@ -1,4 +1,3 @@
-import { protocol } from "./circuitDesign.js";
 import { rad } from "./stateDesign.js";
 const range = (n) => Array.from({ length: n }, (_, i) => i + 1);
 
@@ -9,7 +8,7 @@ const sub = (k) =>
     .map((x) => "₀₁₂₃₄₅₆₇₈₉"[+x])
     .join("");
 export const gateTitle = ([g, t, c]) =>
-  protocol[g] || (c ? g + " · q" + sub(c) + " → q" + sub(t) : g + " · q" + sub(t));
+  c ? g + " · q" + sub(c) + " → q" + sub(t) : g + " · q" + sub(t);
 export const sci = (v) =>
   v === 0
     ? "0"
@@ -22,7 +21,7 @@ export function complex([x, y]) {
   const c = (Math.abs(Math.abs(y) - 1) < 1e-12 ? "" : smallNum(Math.abs(y))) + "i";
   return Math.abs(x) < 1e-12 ? (y < 0 ? "−" : "") + c : smallNum(x) + (y < 0 ? "−" : "+") + c;
 }
-export function detailFor({ qubits: n, gameAngles, gates, step }) {
+export function detailFor({ qubits: n, gates, step }) {
   const [g, t, c, a] = gates[step - 1];
   const k = sub(t),
     w = sub(c || 1),
@@ -104,9 +103,7 @@ export function detailFor({ qubits: n, gameAngles, gates, step }) {
 
   let ga = [],
     note = "",
-    legend = c ? project : "q₁ is the most significant bit.",
-    rows = config[g],
-    embed = tensor;
+    legend = c ? project : "q₁ is the most significant bit.";
   if (g === "X" || g === "Y") ga = [xy];
   if (g === "Z") ga = [Z];
   if (g === "H") ga = ["H" + k + " = (Z" + k + " + X" + k + ") / √2", xy, Z];
@@ -119,39 +116,5 @@ export function detailFor({ qubits: n, gameAngles, gates, step }) {
   }
   if (needs)
     note = parity + " is a Jordan–Wigner parity string. It cancels the sign from preceding occupied modes.";
-  if (g === "J" || g === "J_dag") {
-    const sign = g === "J" ? "+" : "−",
-      back = g === "J" ? "−" : "+";
-    rows = [
-      ["c", "0", "0", sign + "is"],
-      ["0", "c", back + "is", "0"],
-      ["0", back + "is", "c", "0"],
-      [sign + "is", "0", "0", "c"],
-    ];
-    embed = "c (I ⊗ I) " + back + " is (Y ⊗ Y)";
-    legend = "c = cos(γ/2), s = sin(γ/2)\nγ = " + gameAngles[0] + "°";
-    ga = [protocol[g] + " = c " + sign + " jsK", "K = (f₁ + f₁†)(f₂† − f₂)"];
-  }
-  if (g === "UA" || g === "UB") {
-    const bob = g === "UB";
-    rows = bob
-      ? [
-          ["u", "s", "0", "0"],
-          ["−s", "u*", "0", "0"],
-          ["0", "0", "u", "−s"],
-          ["0", "0", "s", "u*"],
-        ]
-      : [
-          ["u", "s"],
-          ["−s", "u*"],
-        ];
-    embed = bob ? "I ⊗ diag(u, u*)\n+ Z ⊗ (isY)" : "Uₐ ⊗ I";
-    legend =
-      "u = cos(θ/2)exp(iφ), s = sin(θ/2)\nθ = " + gameAngles[2 * t - 1] + "°, φ = " + gameAngles[2 * t] + "°";
-    ga = [protocol[g] + " = u" + fx + ft + " + u*" + ft + fx, "+ s(" + fx + " − " + ft + ")"];
-    note = bob
-      ? "The odd term on q₂ changes sign when q₁ is occupied. This follows the ordered product in the game script."
-      : "u* denotes complex conjugation. The strategy acts on q₁.";
-  }
-  return { rows, legend, ga, note, embed, parity: factor };
+  return { rows: config[g], legend, ga, note, embed: tensor, parity: factor };
 }

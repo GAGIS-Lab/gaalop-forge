@@ -2,11 +2,9 @@ import assert from "node:assert/strict";
 import { compile } from "./qca-test-api.mjs";
 import { nextTick } from "vue";
 import { useComposer } from "../src/quantum/useComposer.js";
-import { readFileSync } from "node:fs";
 import { example, examples, generate, parseVisual, bellDesign, groups } from "../src/quantum/circuitDesign.js";
-import { simulate, reduced, compareState, payoff, bits } from "../src/quantum/simulate.js";
+import { simulate, reduced, compareState, bits } from "../src/quantum/simulate.js";
 import { initialForm, buildRequest, validateResults } from "../src/quantum/model.js";
-import { parseScriptFile } from "../src/scriptFile.js";
 
 const close = (x, y) => assert.ok(Math.abs(x - y) < 1e-10, x + " vs " + y);
 const norm = (v) => v.reduce((sum, [x, y]) => sum + x * x + y * y, 0);
@@ -26,7 +24,7 @@ for (const invalid of [
   { gates: [["UA", 1]] },
   { gates: [["Z", 3]] },
   { gates: [["constructor", 1]] },
-  { gameAngles: [0, 1, 2, 3, 120] },
+  { schemaVersion: 4 },
   { observe: [3] },
   { algebra: "QRA" },
 ])
@@ -35,10 +33,8 @@ assert.deepEqual(roundTrip(bellDesign()).gates, bell.gates);
 const ghz = example("ghz");
 for (let k = 1; k <= 5; k++) reduced(simulate(ghz), 5, k).forEach((x) => close(x, 0));
 assert.match(generate(ghz).script.optimizeCode, /X5 = Z1\*Z2\*Z3\*Z4\*\(f5\+f5T\)/);
-const game = example("qbos");
-const gameFile = readFileSync(new URL("../../examples/qca/qca_battle_of_the_sexes.gs", import.meta.url), "utf8");
-assert.deepEqual(generate(game).script, parseScriptFile(gameFile.trimEnd()));
-assert.deepEqual(payoff(simulate(game, 4, [0, 0, 0, 0, 0])), [3, 2]);
+assert.throws(() => example("qbos"), /Unknown circuit/);
+assert.deepEqual(roundTrip({ ...bell, schemaVersion: 2, gameAngles: null }), bell);
 const interference = example("single");
 const main = generate(interference).script.optimizeCode;
 Object.assign(interference.initial[0], { theta: 0, phi: 0 });
@@ -64,7 +60,7 @@ for (const patch of [
 ]) {
   assert.ok(!compareState(bell, 2, { ...r, ...patch }).ok);
 }
-console.log("Design validation, game fixture, symbolic inputs, reduced states and verification checks passed.");
+console.log("Design validation, symbolic inputs, reduced states and verification checks passed.");
 
 // Mirror browser persistence without requiring a browser or reaching other drafts.
 const storage = new Map();
@@ -82,17 +78,28 @@ assert.equal(composer.design.initial.length, 5);
 assert.notEqual(composer.identity, first);
 composer.undo();
 assert.equal(composer.identity, first);
-composer.replace(example("qbos"));
+composer.replace(example("single"));
 composer.settings.codegenPlugins = "PYTHON";
 composer.edit((d) => {
-  d.gameAngles[0] = 16;
+  d.initial[0].theta = 0.42;
 });
 await nextTick();
 const restored = useComposer();
 assert.equal(restored.identity, composer.identity);
-assert.equal(restored.design.gameAngles[0], 16);
+assert.equal(restored.design.initial[0].theta, 0.42);
 assert.equal(restored.settings.codegenPlugins, "PYTHON");
 assert.equal(storage.size, 1);
+storage.clear();
+const previousKey = "quantum-gaalop-visual-v2";
+const legacy = { ...bell, schemaVersion: 2, name: "qbos", gates: [["J", 1]], step: 1 };
+const saved = JSON.stringify({ design: legacy });
+storage.set(previousKey, saved);
+const fallback = useComposer();
+assert.match(fallback.warning, /Could not restore/);
+fallback.replace(example("cross"));
+await nextTick();
+assert.equal(storage.get(previousKey), saved);
+assert.equal(useComposer().design.name, "cross");
 console.log("Undo, reload, independent visual persistence and step identity passed.");
 
 if (process.env.QCA_TEST_URL) {
@@ -122,9 +129,8 @@ if (process.env.QCA_TEST_URL) {
   prepared.initial[0] = { theta: Math.PI / 2, phi: 5.1, chi: -0.3, mode: "fixed" };
   prepared.initial[1] = { theta: Math.PI, phi: 0, chi: Math.PI, mode: "real" };
   await run(prepared, "Fixed input with global phase and negative real amplitude");
-  await run({ ...game, observe: [0, 1, 2, 3] }, "2q QCA game and all intermediate states");
-  await run({ ...game, gameAngles: [72, 117, 12, 104, 83] }, "2q edited game", "VISUALIZATION_ONLY");
   await run(bell, "Bell pair", "CODE_ONLY");
+  await run({ ...bell, observe: [0, 1] }, "Bell pair states", "VISUALIZATION_ONLY");
   const mixed = example("empty", 2);
   mixed.gates = [
     ["H", 1],

@@ -34,7 +34,7 @@ function clifford(size) {
     for (const [i, x] of a) {
       const m = signedMask(i);
       for (const [j, y] of b) {
-        // The generated payoff expressions use vector left contractions.
+        // A dot between a vector and a multivector denotes left contraction.
         if (dot && (i === 0 || i & (i - 1))) throw Error("Expected a vector on the left of a contraction.");
         if (dot && !(i & j)) continue;
         accumulate(out, i ^ j, parity(m & j) ? -x * y : x * y);

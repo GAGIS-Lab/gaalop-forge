@@ -1,4 +1,5 @@
-import { test, expect, button, downloadJSON, visual } from "./workbench.mjs";
+import { fileURLToPath } from "node:url";
+import { test, expect, button, design, downloadJSON, visual } from "./workbench.mjs";
 
 const api = "**/api/v1/compile";
 const s = Math.SQRT1_2;
@@ -98,29 +99,42 @@ test("editing invalidates Copied, including a late clipboard completion", async 
 });
 
 if (process.env.QCA_TEST_URL) {
-  test("local GAALOP verifies selected and full game states and generates code", async ({ page }) => {
+  test("a standalone QCA file compiles in Script Workbench without changing the circuit", async ({ page }) => {
+    await visual(page, "single");
+    const original = await design(page);
+    const file = fileURLToPath(new URL("../../examples/qca/qca_battle_of_the_sexes.gs", import.meta.url));
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.locator('input[accept*=".gs"]').setInputFiles(file);
+    await expect(page.locator(".q-message").first()).toContainText("Script opened");
+    await button(page, "▶ Run").click();
+    await expect(page.locator(".q-message").first()).toContainText("Run completed", { timeout: 30000 });
+    await expect(page.locator(".q-charts")).toContainText("psi_final");
+    await expect(button(page, "Copy code")).toBeEnabled();
+    await page.getByText("Visual Workbench", { exact: true }).click();
+    expect(await design(page)).toEqual(original);
+  });
+
+  test("local GAALOP verifies selected and full Bell states and generates code", async ({ page }) => {
     test.setTimeout(270_000);
-    await visual(page, "qbos");
+    await visual(page, "bell");
     const origin = page.locator(".origin");
     await button(page, "▶ Run").click();
     await expect(origin).toHaveText("GAALOP verified", { timeout: 125_000 });
     await origin.click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText("1 of 5 steps returned and consistent");
+    await expect(dialog).toContainText("1 of 3 steps returned and consistent");
     await button(dialog, "Run all steps in GAALOP").click();
-    await expect(dialog).toContainText("5 of 5 steps returned and consistent", { timeout: 125_000 });
+    await expect(dialog).toContainText("3 of 3 steps returned and consistent", { timeout: 125_000 });
     const report = await downloadJSON(page, button(dialog, "Export report"));
     expect(report.complete && report.passed).toBe(true);
-    expect(report.checks).toHaveLength(5);
-    expect(report.script.multivectorsVisualized).toBe(":ket00;\n:coupled;\n:afterB;\n:afterA;\n:psi_final;");
+    expect(report.checks).toHaveLength(3);
+    expect(report.script.multivectorsVisualized).toBe(":psiIn;\n:psi1;\n:psi2;");
     await button(dialog, "Close").click();
     await button(page, "Generated Code").click();
     await expect(page.locator(".source pre")).toContainText("class qca_state");
     await page.getByTitle("Previous step").click();
     await expect(origin).toHaveText("GAALOP verified");
-    await button(page, "Game parameters").click();
-    await dialog.locator("input").first().press("Home");
-    await button(dialog, "Done").click();
+    await page.getByTitle("Delete gate").click();
     await expect(page.locator(".rail")).toContainText("Inputs changed");
     await expect(origin).toHaveText("Browser preview");
   });

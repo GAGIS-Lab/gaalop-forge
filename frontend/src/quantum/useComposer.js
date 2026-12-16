@@ -2,7 +2,9 @@ import { computed, reactive, ref, watch } from "vue";
 import { example, generate, parseVisual, zero } from "./circuitDesign.js";
 import { quantumLanguages } from "./languages.js";
 
-const key = "quantum-gaalop-visual-v2";
+// Keep the previous draft intact if it contains operators we no longer support.
+const key = "quantum-gaalop-visual-v3";
+const previousKey = "quantum-gaalop-visual-v2";
 export function useComposer() {
   const design = ref(example());
   const settings = reactive({
@@ -26,7 +28,7 @@ export function useComposer() {
     ])
   );
   try {
-    const saved = JSON.parse(localStorage.getItem(key));
+    const saved = JSON.parse(localStorage.getItem(key) ?? localStorage.getItem(previousKey));
     if (saved) {
       design.value = parseVisual(JSON.stringify(saved.design));
       if (quantumLanguages.some((x) => x.value === saved.settings?.codegenPlugins))
@@ -36,7 +38,7 @@ export function useComposer() {
       if (typeof saved.settings?.functionName === "string") settings.functionName = saved.settings.functionName;
     }
   } catch {
-    warning.value = "Could not restore visual draft. Use Import design to load a copy.";
+    warning.value = "Could not restore this visual draft. The previous version remains in local storage.";
   }
   watch(
     [settings, design],
@@ -60,7 +62,7 @@ export function useComposer() {
     time = now;
     last = group;
     change(design.value);
-    if (!replacing && !design.value.gameAngles) design.value.name = "custom";
+    if (!replacing) design.value.name = "custom";
   }
   function replace(next) {
     edit(
@@ -81,7 +83,7 @@ export function useComposer() {
   }
   function resize(n) {
     const d = design.value;
-    if (n === d.qubits || d.gameAngles) return;
+    if (n === d.qubits) return;
     const dropped = d.gates.filter(([, t, c]) => t > n || c > n).length;
     if (
       n < d.qubits &&

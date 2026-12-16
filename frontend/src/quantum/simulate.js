@@ -1,54 +1,22 @@
 import { amplitudes, rad } from "./stateDesign.js";
-import { protocol } from "./circuitDesign.js";
 
 const mul = ([a, b], [c, d]) => [a * c - b * d, a * d + b * c];
 const add = ([a, b], [c, d]) => [a + c, b + d];
 const polar = (r, t) => [r * Math.cos(t), r * Math.sin(t)];
 
-// Ordered Clifford product, including the second mode's sign for q1 = 1.
-function applyProtocol(v, g, angles) {
-  const [gamma, ta, pa, tb, pb] = angles.map((a) => a * rad);
-  // -Y⊗Y swaps 00 with 11, and swaps 01 with 10 with a minus sign.
-  function couple(sign) {
-    v = v.map((a, i) =>
-      add(
-        mul(a, [Math.cos(gamma / 2), 0]),
-        mul(v[3 - i], [0, sign * (i === 0 || i === 3 ? 1 : -1) * Math.sin(gamma / 2)])
-      )
-    );
-  }
-  function move(bit, t, p) {
-    for (let i = 0; i < 4; i++) {
-      if (i & bit) continue;
-      const a = v[i],
-        b = v[i | bit],
-        c = Math.cos(t / 2);
-      const s = Math.sin(t / 2) * (bit === 1 && i & 2 ? -1 : 1);
-      v[i] = add(mul(a, polar(c, p)), mul(b, [s, 0]));
-      v[i | bit] = add(mul(a, [-s, 0]), mul(b, polar(c, -p)));
-    }
-  }
-  if (g === "J") couple(1);
-  if (g === "UB") move(1, tb, pb);
-  if (g === "UA") move(2, ta, pa);
-  if (g === "J_dag") couple(-1);
-  return v;
-}
-
-export function simulate(design, end = design.step, angles = design.gameAngles) {
+export function simulate(design, end = design.step) {
   const { initial, gates } = design;
   let state = [[1, 0]];
   for (const input of initial) {
     const [a, b, c, d] = amplitudes(input);
     state = state.flatMap((v) => [mul(v, [a, b]), mul(v, [c, d])]);
   }
-  for (let i = 0; i < end; i++) state = applyGate(state, gates[i], design.qubits, angles);
+  for (let i = 0; i < end; i++) state = applyGate(state, gates[i], design.qubits);
   return state;
 }
 
 // This function consumes the input vector. Copy it before retaining an intermediate state.
-export function applyGate(state, [g, t, c, angle], n, angles) {
-  if (protocol[g]) return applyProtocol(state, g, angles);
+export function applyGate(state, [g, t, c, angle], n) {
   const mask = (k) => 1 << (n - k);
   const a = ((angle ?? 90) * rad) / 2,
     r = Math.cos(a),
@@ -115,11 +83,6 @@ export function applyGate(state, [g, t, c, angle], n, angles) {
     state[j] = add(mul(ba, u), mul(bb, v));
   }
   return state;
-}
-
-export function payoff(state) {
-  const [p, , , q] = state.map(([x, y]) => x * x + y * y);
-  return [3 * p + 2 * q, 2 * p + 3 * q];
 }
 
 export function reduced(v, n, q) {
@@ -222,7 +185,7 @@ export function compareReturned(design, names, states) {
   if (!states || !Object.keys(states).length) return names.map(() => null);
   let state = simulate(design, 0);
   return names.map((name, i) => {
-    if (i) state = applyGate(state.slice(), design.gates[i - 1], design.qubits, design.gameAngles);
+    if (i) state = applyGate(state.slice(), design.gates[i - 1], design.qubits);
     return states[name] ? compareResult(state, states[name], tolerance) : null;
   });
 }

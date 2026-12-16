@@ -88,7 +88,7 @@
 </template>
 <script setup>
 import { computed } from "vue";
-import { gateTrace, gateLabels, protocol } from "./circuitDesign.js";
+import { gateTrace, gateLabels } from "./circuitDesign.js";
 import { detailFor, gateTitle } from "./gateMath.js";
 import { rad } from "./stateDesign.js";
 const props = defineProps({ design: Object, generated: Object, expanded: Boolean });
@@ -98,9 +98,8 @@ const dim = computed(() => 2 ** props.design.qubits);
 const math = computed(() => detailFor(props.design));
 const trace = computed(() => gateTrace(props.generated, props.design.step));
 const plan = computed(() => {
-  const [g, t, c, a] = gate.value;
+  const [, t, c, a] = gate.value;
   if (c) return "Control q" + c + " · target q" + t + " · local order |control, target⟩";
-  if (protocol[g]) return "Two-qubit game protocol";
   return (
     "Target q" +
     t +

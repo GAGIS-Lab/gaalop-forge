@@ -7,7 +7,7 @@ const integration = process.argv.includes("--integration");
 const scripts = fileURLToPath(new URL("./", import.meta.url));
 const env = { ...process.env };
 const suites = integration
-  ? ["test-circuit-design.mjs", "test-gate-math.mjs", "test-visual-workbench.mjs"]
+  ? ["test-circuit-design.mjs", "test-gate-math.mjs", "test-visual-workbench.mjs", "test-qca-script.mjs"]
   : readdirSync(scripts)
       .filter((name) => /^test-.*\.mjs$/.test(name))
       .sort();
